@@ -34,6 +34,7 @@ import { isPasswordInput } from '@/utils/passwordOptionValues';
 import { getCheckboxMaxCount, getCheckboxMinCount } from '@/utils/checkboxOptionValidation';
 import { SwitchButton, TextInput, FileInput, TimeInput, HotkeyInput } from './FormControls';
 import { Tooltip } from './ui/Tooltip';
+import { ModelListInput } from './ModelListInput';
 import { DescriptionHtml } from './ui/DescriptionHtml';
 import { rescanScanSelectOption } from '@/services/interfaceLoader';
 import { loggers } from '@/utils/logger';
@@ -247,6 +248,7 @@ function OptionDescription({
 
 /** 输入字段组件，支持验证 */
 function InputField({
+  optionKey,
   input,
   value,
   onChange,
@@ -259,6 +261,7 @@ function InputField({
   isHotkey = false,
   t,
 }: {
+  optionKey: string;
   input: InputItem;
   value: string;
   onChange: (val: string) => void;
@@ -323,7 +326,19 @@ function InputField({
             </Tooltip>
           )}
         </div>
-        {isHotkey ? (
+        {input.model_source?.type === 'openai_models' && !input.password ? (
+          <ModelListInput
+            source={input.model_source}
+            option={optionKey}
+            input={input.name}
+            value={value}
+            onChange={onChange}
+            label={inputLabel}
+            placeholder={inputPlaceholder}
+            disabled={disabled}
+            invalid={!!validationError}
+          />
+        ) : isHotkey ? (
           <HotkeyInput
             value={value}
             onChange={onChange}
@@ -951,6 +966,7 @@ export function OptionEditor({
           return (
             <InputField
               key={input.name}
+              optionKey={optionKey}
               input={input}
               value={inputValue}
               isHotkey={isHotkey}

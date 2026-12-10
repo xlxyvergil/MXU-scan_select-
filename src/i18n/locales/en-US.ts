@@ -474,6 +474,21 @@ export default {
   },
 
   // Option Editor
+  modelPicker: {
+    fetch: 'Get models',
+    test: 'Test connection',
+    choices: 'Show model list',
+    loaded: 'Fetched {{count}} models',
+    connected: 'Connected. Available models: {{count}}',
+    missingKey: 'Enter your API key first.',
+    address: 'Check the HTTPS service address and model list path.',
+    unauthorized: 'Invalid API key (401).',
+    forbidden: 'Access to the model list was denied (403).',
+    http: 'The service returned HTTP {{code}}.',
+    network: 'Could not connect to the service. Check your network.',
+    invalidResponse: 'The service returned an invalid model list.',
+    settings: 'Could not read or sync these project settings. Check the settings and try again.',
+  },
   optionEditor: {
     loadingDescription: 'Loading description...',
     loadedFromFile: 'Content loaded from local file',

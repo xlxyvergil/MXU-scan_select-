@@ -1039,6 +1039,14 @@ export const useAppStore = create<AppState>()(
     },
 
     globalOptionValues: {},
+    modelLists: {},
+    cacheModelList: (passwordOption, baseUrl, models) =>
+      set((state) => ({
+        modelLists: {
+          ...state.modelLists,
+          [passwordOption]: { ...state.modelLists[passwordOption], [baseUrl]: models },
+        },
+      })),
 
     setGlobalOptionValue: (optionKey, value) => {
       const pi = get().projectInterface;
@@ -1076,6 +1084,11 @@ export const useAppStore = create<AppState>()(
           }
         }
 
+        if (Object.prototype.hasOwnProperty.call(state.modelLists, optionKey)) {
+          const modelLists = { ...state.modelLists };
+          delete modelLists[optionKey];
+          return { globalOptionValues: newValues, modelLists };
+        }
         return { globalOptionValues: newValues };
       });
     },
@@ -1695,6 +1708,7 @@ export const useAppStore = create<AppState>()(
         // v2.3.0: 恢复预设初始化标记
         presetInitialized: config.presetInitialized ?? false,
         // 全局任务设置值：以 global_option 的默认值为基底，合并已保存值（保存值优先）
+        modelLists: config.modelLists ?? {},
         globalOptionValues: (() => {
           const globalKeys = pi?.global_option;
           const projectName = pi?.name;
@@ -2711,6 +2725,7 @@ function generateConfig(): MxuConfig {
       };
     })(),
     globalOptionValues: persistOptionValues(state.globalOptionValues, pi, projectName),
+    ...(Object.keys(state.modelLists).length ? { modelLists: state.modelLists } : {}),
     recentlyClosed: state.recentlyClosed.map((rc) => ({
       ...rc,
       tasks: persistTasks(rc.tasks),
@@ -2750,6 +2765,7 @@ useAppStore.subscribe(
     instances: state.instances,
     activeInstanceId: state.activeInstanceId,
     globalOptionValues: state.globalOptionValues,
+    modelLists: state.modelLists,
     ...(!_isWebUI && {
       theme: state.theme,
       accentColor: state.accentColor,

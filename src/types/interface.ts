@@ -289,6 +289,9 @@ export interface InputItem {
   placeholder?: string;
   /** v2.10.0: 密码字段；启用后 UI 掩码显示，配置加密存储，日志/遥测脱敏 */
   password?: boolean;
+  /** MXU extension: get editable model choices from GET /models. References two global
+   * input options, each with one text or password input respectively. */
+  model_source?: { type: 'openai_models'; base_url: string; api_key: string };
 }
 
 export interface SelectOption {

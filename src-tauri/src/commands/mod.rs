@@ -30,6 +30,7 @@ pub mod local_links;
 pub mod log_secrets;
 pub mod maa_agent;
 pub mod maa_core;
+pub mod model_list;
 pub mod notification;
 mod pre_action_stops;
 mod run_completion;

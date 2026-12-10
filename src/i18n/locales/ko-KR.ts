@@ -456,6 +456,21 @@ export default {
   },
 
   // 옵션 에디터
+  modelPicker: {
+    fetch: '모델 가져오기',
+    test: '연결 테스트',
+    choices: '모델 목록 열기',
+    loaded: '모델 {{count}}개를 가져왔습니다',
+    connected: '연결되었습니다. 사용 가능한 모델 {{count}}개',
+    missingKey: 'API 키를 먼저 입력하세요.',
+    address: 'HTTPS 서비스 주소와 모델 목록 경로를 확인하세요.',
+    unauthorized: 'API 키가 올바르지 않습니다(401).',
+    forbidden: '모델 목록에 접근할 권한이 없습니다(403).',
+    http: '서비스에서 HTTP {{code}}을 반환했습니다.',
+    network: '서비스에 연결할 수 없습니다. 네트워크를 확인하세요.',
+    invalidResponse: '응답의 모델 목록 형식이 올바르지 않습니다.',
+    settings: '프로젝트 설정을 읽거나 동기화할 수 없습니다. 설정을 확인하세요.',
+  },
   optionEditor: {
     loadingDescription: '설명 로딩 중...',
     loadedFromFile: '로컬 파일에서 로드됨',
