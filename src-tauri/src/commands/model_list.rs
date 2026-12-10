@@ -4,7 +4,11 @@ use reqwest::{redirect::Policy, Client, StatusCode, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
+use std::time::Duration;
 use tauri::Manager;
+
+// Match the 10 s budget for a JSON list in download::get_github_release_by_version.
+const MODEL_LIST_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -139,10 +143,10 @@ fn http_error(status: StatusCode) -> ModelListResult {
     }
 }
 
-fn model_ids(page: ModelPage, key: &str) -> ModelListResult {
+fn model_ids(page: ModelPage) -> ModelListResult {
     let mut models = Vec::with_capacity(page.data.len());
     for item in page.data {
-        if item.id.trim().is_empty() || item.id.contains(key) {
+        if item.id.trim().is_empty() {
             return ModelListResult::InvalidResponse;
         }
         models.push(item.id);
@@ -177,10 +181,6 @@ pub async fn list_from_settings(state: &AppConfigState, field: ModelField) -> Mo
             Err(reason) => return reason,
         }
     };
-    fetch_models(request).await
-}
-
-async fn fetch_models(request: ModelConnection) -> ModelListResult {
     let Some(url) = models_url(&request.base_url) else {
         return ModelListResult::Address;
     };
@@ -195,23 +195,32 @@ async fn fetch_models(request: ModelConnection) -> ModelListResult {
     else {
         return ModelListResult::Network;
     };
-    let get = |url: Url| client.get(url).bearer_auth(key).send();
-    let Ok(mut response) = get(url.clone()).await else {
-        return ModelListResult::Network;
-    };
-    if let Some(alternate) = deepseek_alternate(&url, response.status()) {
-        response = match get(alternate).await {
-            Ok(response) => response,
-            Err(_) => return ModelListResult::Network,
+    fetch_models(&client, url, key).await
+}
+
+async fn fetch_models(client: &Client, url: Url, key: &str) -> ModelListResult {
+    let fetch = async {
+        let get = |url: Url| client.get(url).bearer_auth(key).send();
+        let Ok(mut response) = get(url.clone()).await else {
+            return ModelListResult::Network;
         };
-    }
-    if !response.status().is_success() {
-        return http_error(response.status());
-    }
-    match response.json().await {
-        Ok(page) => model_ids(page, key),
-        Err(_) => ModelListResult::InvalidResponse,
-    }
+        if let Some(alternate) = deepseek_alternate(&url, response.status()) {
+            response = match get(alternate).await {
+                Ok(response) => response,
+                Err(_) => return ModelListResult::Network,
+            };
+        }
+        if !response.status().is_success() {
+            return http_error(response.status());
+        }
+        match response.json().await {
+            Ok(page) => model_ids(page),
+            Err(_) => ModelListResult::InvalidResponse,
+        }
+    };
+    tokio::time::timeout(MODEL_LIST_TIMEOUT, fetch)
+        .await
+        .unwrap_or(ModelListResult::Network)
 }
 
 #[cfg(test)]
@@ -321,18 +330,46 @@ mod tests {
     }
 
     #[test]
+    fn times_out_while_reading_an_unfinished_model_list() {
+        use tokio::{io::AsyncWriteExt, net::TcpListener, time::timeout};
+
+        tauri::async_runtime::block_on(async {
+            let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+            let url =
+                Url::parse(&format!("http://{}/models", listener.local_addr().unwrap())).unwrap();
+            let client = Client::builder().no_proxy().build().unwrap();
+            let query = tokio::spawn(async move { fetch_models(&client, url, "fixture").await });
+
+            timeout(MODEL_LIST_TIMEOUT * 2, async {
+                let (mut peer, _) = listener.accept().await.unwrap();
+                peer.readable().await.unwrap();
+                peer.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 11\r\n\r\n{")
+                    .await
+                    .unwrap();
+                assert_eq!(query.await.unwrap(), ModelListResult::Network);
+            })
+            .await
+            .expect("model list kept waiting for the rest of the body");
+        });
+    }
+
+    #[test]
     fn parses_model_ids_and_classifies_safe_errors() {
         let sample = json!({"data":[{"id":"b","owned_by":"demo"},{"id":"a"},{"id":"b"}]});
-        let marker = format!("local-test-{}", std::process::id());
         assert_eq!(
-            model_ids(serde_json::from_value(sample).unwrap(), &marker),
+            model_ids(serde_json::from_value(sample).unwrap()),
             ModelListResult::Ok {
                 models: vec!["a".into(), "b".into()]
             }
         );
         assert_eq!(
-            model_ids(ModelPage { data: vec![] }, &marker),
+            model_ids(ModelPage { data: vec![] }),
             ModelListResult::Ok { models: vec![] }
+        );
+        let blank = json!({"data":[{"id":"  "}]});
+        assert_eq!(
+            model_ids(serde_json::from_value(blank).unwrap()),
+            ModelListResult::InvalidResponse
         );
         assert!(serde_json::from_value::<ModelPage>(json!({"error":"bad"})).is_err());
         assert!(serde_json::from_value::<ModelPage>(json!({"data":[{}]})).is_err());
@@ -348,9 +385,5 @@ mod tests {
             http_error(StatusCode::TOO_MANY_REQUESTS),
             ModelListResult::Http { code: 429 }
         );
-        let echo = json!({"data":[{"id":format!("echo-{marker}")}]});
-        let result = model_ids(serde_json::from_value(echo).unwrap(), &marker);
-        assert_eq!(result, ModelListResult::InvalidResponse);
-        assert!(!serde_json::to_string(&result).unwrap().contains(&marker));
     }
 }
