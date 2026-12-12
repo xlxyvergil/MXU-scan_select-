@@ -275,6 +275,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::log_secrets::register_log_secrets,
+            commands::model_list::list_openai_models,
             commands::focus::pending_focus,
             commands::focus::acknowledge_focus,
             // Maa 核心命令

@@ -465,6 +465,21 @@ export default {
   },
 
   // オプションエディタ
+  modelPicker: {
+    fetch: 'モデルを取得',
+    test: '接続をテスト',
+    choices: 'モデル一覧を開く',
+    loaded: 'モデルを {{count}} 件取得しました',
+    connected: '接続成功。利用可能なモデルは {{count}} 件です',
+    missingKey: 'API キーを入力してください。',
+    address: 'HTTPS の接続先とモデル一覧のパスを確認してください。',
+    unauthorized: 'API キーが無効です（401）。',
+    forbidden: 'モデル一覧へのアクセスが拒否されました（403）。',
+    http: 'サービスが HTTP {{code}} を返しました。',
+    network: '接続できません。ネットワークを確認してください。',
+    invalidResponse: 'モデル一覧の応答形式が無効です。',
+    settings: 'プロジェクト設定を読み込みまたは同期できませんでした。設定を確認してください。',
+  },
   optionEditor: {
     loadingDescription: '説明を読み込み中...',
     loadedFromFile: 'ローカルファイルから読み込み',

@@ -205,6 +205,7 @@ pub async fn start_web_server(
             axum::routing::post(handle_stop_pretask),
         )
         // 配置 & 接口
+        .route("/models/list", axum::routing::post(handle_model_list))
         .route("/interface", get(handle_get_interface))
         .route("/config/snapshot", get(handle_get_config_snapshot))
         .route(
@@ -542,6 +543,31 @@ async fn handle_ws_connection(mut socket: WebSocket, state: WebState) {
 // ============================================================================
 // API Handlers
 // ============================================================================
+
+async fn handle_model_list(
+    State(state): State<WebState>,
+    headers: HeaderMap,
+    request: Result<
+        Json<crate::commands::model_list::ModelField>,
+        axum::extract::rejection::JsonRejection,
+    >,
+) -> impl IntoResponse {
+    // Return the same finite set of safe outcomes as IPC, including for malformed JSON.
+    if !controller_origin_allowed(&headers, cfg!(debug_assertions)) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(crate::commands::model_list::ModelListResult::Forbidden),
+        )
+            .into_response();
+    }
+    let result = match request {
+        Ok(Json(field)) => {
+            crate::commands::model_list::list_from_settings(&state.app_config, field).await
+        }
+        Err(_) => crate::commands::model_list::ModelListResult::Settings,
+    };
+    Json(result).into_response()
+}
 
 /// GET /api/interface
 /// 返回已处理的 interface.json 内容、翻译文件及路径信息

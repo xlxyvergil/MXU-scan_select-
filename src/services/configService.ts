@@ -216,6 +216,11 @@ export function configSnapshotChanged(snapshot: ConfigSnapshot<MxuConfig>): bool
   return snapshot.revision !== configSync.getRevision();
 }
 
+/** Revision of these exact saved settings, used when dispatching a config-bound operation. */
+export function savedRevisionFor(config: MxuConfig): string | null {
+  return configSync.hasChanges(config) ? null : configSync.getRevision();
+}
+
 /** 仅在调用方已决定保留/替换 UI 配置时接受版本，防止过期读取提前推进写入基线。 */
 export function acceptConfigSnapshot(snapshot: ConfigSnapshot<MxuConfig>): void {
   const migrateLegacy = !backendConfigLoaded;

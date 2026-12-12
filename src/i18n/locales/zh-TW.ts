@@ -446,6 +446,21 @@ export default {
   },
 
   // 選項編輯器
+  modelPicker: {
+    fetch: '取得模型',
+    test: '測試連線',
+    choices: '展開模型清單',
+    loaded: '已取得 {{count}} 個模型',
+    connected: '連線成功，可用模型 {{count}} 個',
+    missingKey: '請先填寫 API 金鑰。',
+    address: '請檢查 HTTPS 服務位址及模型清單路徑。',
+    unauthorized: '金鑰無效（401），請檢查 API 金鑰。',
+    forbidden: '沒有存取模型清單的權限（403）。',
+    http: '服務傳回 HTTP {{code}}。',
+    network: '無法連線至服務，請檢查網路。',
+    invalidResponse: '服務傳回的模型清單格式無效。',
+    settings: '無法同步本專案設定，請檢查設定後重試。',
+  },
   optionEditor: {
     loadingDescription: '載入描述中...',
     loadedFromFile: '內容来自本機檔案',

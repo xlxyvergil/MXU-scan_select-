@@ -450,6 +450,21 @@ export default {
   },
 
   // 选项编辑器
+  modelPicker: {
+    fetch: '获取模型',
+    test: '测试连接',
+    choices: '展开模型列表',
+    loaded: '已获取 {{count}} 个模型',
+    connected: '连接成功，可用模型 {{count}} 个',
+    missingKey: '请先填写 API 密钥。',
+    address: '请检查 HTTPS 接口地址和模型列表路径。',
+    unauthorized: '密钥无效（401），请检查 API 密钥。',
+    forbidden: '没有访问模型列表的权限（403）。',
+    http: '服务返回 HTTP {{code}}。',
+    network: '无法连接到服务，请检查网络。',
+    invalidResponse: '服务返回的模型列表格式无效。',
+    settings: '无法同步本项目设置，请检查设置后重试。',
+  },
   optionEditor: {
     loadingDescription: '加载描述中...',
     loadedFromFile: '内容来自本地文件',
