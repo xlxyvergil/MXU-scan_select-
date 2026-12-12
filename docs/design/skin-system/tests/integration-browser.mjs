@@ -913,7 +913,7 @@ try {
     [390, 844],
   ]) {
     await page.setViewportSize({ width, height });
-    for (const skinId of skins) {
+    for (const skinId of [...skins, 'bb-dubai', 'bb-dubai-purple']) {
       await setAppearance(skinId, 'light');
       for (const [title, slot] of [
         ['发现新版本', 'update-popover'],
@@ -922,6 +922,18 @@ try {
         const popup = page.locator(`[data-skin-slot="${slot}"]`);
         await page.getByTitle(title, { exact: true }).click();
         await popup.waitFor();
+        const surfaces = await popup.evaluate((element) =>
+          [element, element.firstElementChild].map(
+            (surface) => getComputedStyle(surface).backgroundColor,
+          ),
+        );
+        for (const surface of surfaces) {
+          assert.notEqual(
+            surface,
+            'rgba(0, 0, 0, 0)',
+            skinId + ': ' + slot + ' must use the skin background',
+          );
+        }
         assert(
           await popup.evaluate((element) => {
             const box = element.getBoundingClientRect();
@@ -946,7 +958,7 @@ try {
     useAppStore.setState(previous);
   }, priorPopoverState);
   checks.push(
-    'native update and recently-closed popovers open, fit and dismiss from both skins at 850x525 and 390x844 without downloading or reopening',
+    'native update and recently-closed popovers use the skin palette, fit and dismiss at 850x525 and 390x844',
   );
 
   for (const language of ['zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'ko-KR']) {

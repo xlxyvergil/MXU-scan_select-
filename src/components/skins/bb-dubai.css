@@ -276,6 +276,13 @@ html.dark :is(.skin-shell, body)[data-mxu-skin='bb-dubai-purple'] {
   border-radius: 5px;
   background: linear-gradient(165deg, var(--bb-rail-start), var(--bb-rail-end));
   box-shadow: var(--shadow-sm);
+}
+
+/* 列表和工具按钮使用侧栏配色，浮层使用主题表面配色。 */
+.app-main--lunar
+  [data-skin-slot='tabs']
+  > :is([data-skin-slot='tabs-list'], [data-skin-slot='tabs-tools']) {
+  color: #e2f0f9;
   --color-bg-secondary: transparent;
   --color-bg-tertiary: transparent;
   --color-bg-hover: #ffffff1f;
@@ -442,7 +449,6 @@ html.dark :is(.skin-shell, body)[data-mxu-skin='bb-dubai-purple'] {
   overflow: hidden;
   border: 0;
   background: transparent;
-  color: #e2f0f9;
 }
 
 .app-main--lunar [data-skin-slot='tabs-list'] {
