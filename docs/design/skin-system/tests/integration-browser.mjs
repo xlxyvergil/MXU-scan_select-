@@ -126,6 +126,18 @@ try {
   assert(await page.locator('html').evaluate((element) => element.classList.contains('dark')));
   checks.push('startup restores the saved frog skin and dark theme even without saved instances');
   await settings.click();
+  const moreSkins = page.locator('summary').filter({ hasText: '其他皮肤' });
+  await moreSkins.waitFor();
+  assert.equal(await preview.getAttribute('data-builtin-skin'), 'naiwa');
+  assert.deepEqual(
+    await page
+      .locator('[data-skin-choice]:visible')
+      .evaluateAll((tiles) => tiles.map((tile) => tile.dataset.skinChoice)),
+    ['default', 'gugugaga', 'bb-dubai', 'bb-dubai-purple'],
+  );
+  await moreSkins.click();
+  assert.equal(await page.locator('[data-skin-choice]:visible').count(), 6);
+  checks.push('both extra skins start collapsed while an existing frog selection stays active');
   await page.getByRole('button', { name: '蓝色大肥鱼', exact: true }).click();
   await preview.getByRole('button', { name: '投喂白饭', exact: true }).click();
   const clipPlaying = (region) =>
@@ -206,6 +218,8 @@ try {
   assert.equal(await preview.getAttribute('data-task-state'), 'idle');
   await page.getByRole('button', { name: '默认', exact: true }).click();
   assert.equal(await preview.count(), 0);
+  assert.equal(await chooseFrog.isVisible(), false);
+  await moreSkins.click();
   await chooseFrog.click();
   await toMain();
   for (const state of ['running', 'success', 'error', 'idle']) {

@@ -139,6 +139,7 @@ export default {
     themeSystem: '系統',
     skin: '內建造型',
     skinHint: '選擇工作區的配色和角色貼圖，也可以在這裡試試角色的動作。',
+    skinExtras: '其他造型',
     skinAssetLicense: '素材來源與授權',
     skinDefault: '預設',
     skinDeepseek: '藍色大肥魚',

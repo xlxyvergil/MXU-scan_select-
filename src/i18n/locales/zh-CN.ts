@@ -139,6 +139,7 @@ export default {
     themeSystem: '系统',
     skin: '内置皮肤',
     skinHint: '选择工作区的配色和角色贴纸。可以在这里试试角色的动作。',
+    skinExtras: '其他皮肤',
     skinAssetLicense: '素材来源与许可',
     skinDefault: '默认',
     skinDeepseek: '蓝色大肥鱼',

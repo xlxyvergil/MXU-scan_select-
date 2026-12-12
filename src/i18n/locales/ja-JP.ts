@@ -142,6 +142,7 @@ export default {
     skin: '内蔵スキン',
     skinHint:
       'ワークスペースの配色とキャラクターステッカーを選べます。プレビューでキャラクターの動きを試せます。',
+    skinExtras: 'その他のスキン',
     skinAssetLicense: '素材の出典とライセンス',
     skinDefault: 'デフォルト',
     skinDeepseek: '青い太っちょクジラ',

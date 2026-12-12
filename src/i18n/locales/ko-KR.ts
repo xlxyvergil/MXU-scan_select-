@@ -141,6 +141,7 @@ export default {
     skin: '기본 제공 스킨',
     skinHint:
       '작업 공간의 색상과 캐릭터 스티커를 선택하세요. 미리보기에서 캐릭터의 동작을 볼 수 있습니다.',
+    skinExtras: '기타 스킨',
     skinAssetLicense: '소재 출처 및 라이선스',
     skinDefault: '기본값',
     skinDeepseek: '파란 뚱보 고래',

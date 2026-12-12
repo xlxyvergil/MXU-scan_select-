@@ -26,6 +26,9 @@ import bbDubaiTrialThumbnail from '@/assets/skins/bb-dubai-trial-portrait.webp';
 import deepseekLicense from '@/assets/skins/LICENSE.deepseek.txt?raw';
 import '@/components/skins/choices.css';
 
+const EXTRA_SKIN_IDS: readonly BuiltinSkinId[] = ['deepseek', 'naiwa'];
+const PRIMARY_SKIN_IDS = BUILTIN_SKIN_IDS.filter((id) => !EXTRA_SKIN_IDS.includes(id));
+
 const SKIN_THUMBNAILS: Partial<Record<BuiltinSkinId, string>> = {
   deepseek: deepseekThumbnail,
   naiwa: naiwaThumbnail,
@@ -94,6 +97,67 @@ export function AppearanceSection({
   ) => {
     setLanguage(lang);
   };
+
+  const renderSkinChoice = (id: BuiltinSkinId) => (
+    <button
+      key={id}
+      type="button"
+      data-skin-choice={id}
+      aria-pressed={skinId === id}
+      onClick={() => setSkinId(id)}
+      className={clsx(
+        'flex min-w-0 flex-col items-center gap-2 rounded-lg border px-2 py-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+        skinId === id
+          ? 'border-accent bg-accent/10 text-text-primary'
+          : 'border-border bg-bg-tertiary text-text-secondary hover:bg-bg-hover',
+      )}
+    >
+      <span className="skin-choice-preview" aria-hidden="true">
+        <span className="skin-choice-preview__title">
+          <i />
+          <i />
+          <i />
+        </span>
+        <span className="skin-choice-preview__tabs">
+          <i />
+          <i />
+        </span>
+        {(id === 'gugugaga' || isLunarSkin(id)) && (
+          <span className="skin-choice-preview__hero">
+            <span>
+              <i />
+              <i />
+            </span>
+            <img src={SKIN_THUMBNAILS[id]} alt="" draggable={false} />
+          </span>
+        )}
+        <span className="skin-choice-preview__workspace">
+          <span className="skin-choice-preview__tasks">
+            <span className="skin-choice-preview__row" />
+            <span className="skin-choice-preview__row" />
+            <span className="skin-choice-preview__row" />
+            {(id === 'deepseek' || id === 'naiwa') && (
+              <img
+                className="skin-choice-preview__sticker"
+                src={SKIN_THUMBNAILS[id]}
+                alt=""
+                draggable={false}
+              />
+            )}
+            <span className="skin-choice-preview__toolbar">
+              <i />
+            </span>
+          </span>
+          <span className="skin-choice-preview__sidebar">
+            <i />
+            <i />
+            <i />
+          </span>
+        </span>
+      </span>
+      <span className="text-center">{t(SKIN_LABEL_KEYS[id])}</span>
+    </button>
+  );
 
   return (
     <section id="section-appearance" className="space-y-4 scroll-mt-4">
@@ -175,68 +239,19 @@ export function AppearanceSection({
           role="group"
           aria-labelledby="settings-skin-label"
           aria-describedby="settings-skin-hint"
-          className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+          className="space-y-3"
         >
-          {BUILTIN_SKIN_IDS.map((id) => (
-            <button
-              key={id}
-              type="button"
-              data-skin-choice={id}
-              aria-pressed={skinId === id}
-              onClick={() => setSkinId(id)}
-              className={clsx(
-                'flex min-w-0 flex-col items-center gap-2 rounded-lg border px-2 py-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-                skinId === id
-                  ? 'border-accent bg-accent/10 text-text-primary'
-                  : 'border-border bg-bg-tertiary text-text-secondary hover:bg-bg-hover',
-              )}
-            >
-              <span className="skin-choice-preview" aria-hidden="true">
-                <span className="skin-choice-preview__title">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-                <span className="skin-choice-preview__tabs">
-                  <i />
-                  <i />
-                </span>
-                {(id === 'gugugaga' || isLunarSkin(id)) && (
-                  <span className="skin-choice-preview__hero">
-                    <span>
-                      <i />
-                      <i />
-                    </span>
-                    <img src={SKIN_THUMBNAILS[id]} alt="" draggable={false} />
-                  </span>
-                )}
-                <span className="skin-choice-preview__workspace">
-                  <span className="skin-choice-preview__tasks">
-                    <span className="skin-choice-preview__row" />
-                    <span className="skin-choice-preview__row" />
-                    <span className="skin-choice-preview__row" />
-                    {(id === 'deepseek' || id === 'naiwa') && (
-                      <img
-                        className="skin-choice-preview__sticker"
-                        src={SKIN_THUMBNAILS[id]}
-                        alt=""
-                        draggable={false}
-                      />
-                    )}
-                    <span className="skin-choice-preview__toolbar">
-                      <i />
-                    </span>
-                  </span>
-                  <span className="skin-choice-preview__sidebar">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                </span>
-              </span>
-              <span className="text-center">{t(SKIN_LABEL_KEYS[id])}</span>
-            </button>
-          ))}
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            {PRIMARY_SKIN_IDS.map(renderSkinChoice)}
+          </div>
+          <details>
+            <summary className="w-fit cursor-pointer rounded text-sm text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+              {t('settings.skinExtras')}
+            </summary>
+            <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
+              {EXTRA_SKIN_IDS.map(renderSkinChoice)}
+            </div>
+          </details>
         </div>
         {skinId === 'deepseek' && (
           <details className="text-xs text-text-secondary">

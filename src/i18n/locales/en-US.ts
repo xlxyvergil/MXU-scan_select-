@@ -147,6 +147,7 @@ export default {
     skin: 'Built-in Skins',
     skinHint:
       'Choose a color palette and character stickers for your workspace. Try the character’s action in the preview.',
+    skinExtras: 'Other skins',
     skinAssetLicense: 'Asset source and license',
     skinDefault: 'Default',
     skinDeepseek: 'Blue Fat Fish',
