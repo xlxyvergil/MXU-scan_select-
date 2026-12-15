@@ -2,7 +2,7 @@
 
 import type { ActionConfig, OptionValue } from './interface';
 import type { AccentColor, CustomAccent } from '@/themes/types';
-import type { BuiltinSkinId } from '@/skins/types';
+import { DEFAULT_BUILTIN_SKIN_ID, type BuiltinSkinId } from '@/skins/types';
 
 export const DEFAULT_MAX_LOGS_PER_INSTANCE = 500;
 
@@ -265,7 +265,7 @@ export const defaultConfig: MxuConfig = {
   settings: {
     theme: 'system',
     accentColor: defaultAccentColor,
-    skinId: 'default',
+    skinId: DEFAULT_BUILTIN_SKIN_ID,
     skinReducedMotion: false,
     skinBbDubaiAnimated: true,
     language: 'system',

@@ -10,6 +10,8 @@ export const BUILTIN_SKIN_IDS = [
 
 export type BuiltinSkinId = (typeof BUILTIN_SKIN_IDS)[number];
 
+export const DEFAULT_BUILTIN_SKIN_ID: BuiltinSkinId = 'bb-dubai-purple';
+
 // The blue theme keeps its original saved ID when its display name changes.
 export const lunarSkinNames = {
   'bb-dubai': 'settings.skinChaldeaCommand',
@@ -35,8 +37,9 @@ export const SKIN_LABEL_KEYS: Record<BuiltinSkinId, string> = {
   'bb-dubai-purple': 'settings.skinBbDubai',
 };
 
-/** Old configurations and unrecognized skin identifiers use the standard interface. */
+/** Missing selections use the configured default, while unknown IDs fall back to the standard interface. */
 export function normalizeBuiltinSkinId(value: unknown): BuiltinSkinId {
+  if (value === undefined || value === null) return DEFAULT_BUILTIN_SKIN_ID;
   return BUILTIN_SKIN_IDS.find((id) => id === value) ?? 'default';
 }
 
