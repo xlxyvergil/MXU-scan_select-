@@ -71,7 +71,7 @@ import {
   patchWebUILayout,
 } from '@/services/appearanceStorage';
 import { isTauri } from '@/utils/paths';
-import { normalizeBuiltinSkinId } from '@/skins/types';
+import { DEFAULT_BUILTIN_SKIN_ID, normalizeBuiltinSkinId } from '@/skins/types';
 import {
   convertPresetOptionValue,
   generateId,
@@ -242,7 +242,7 @@ export const useAppStore = create<AppState>()(
     // 主题和语言
     theme: 'light',
     accentColor: 'emerald',
-    skinId: 'default',
+    skinId: DEFAULT_BUILTIN_SKIN_ID,
     skinReducedMotion: false,
     skinBbDubaiAnimated: true,
     language: 'system',

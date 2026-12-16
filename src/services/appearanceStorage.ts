@@ -8,7 +8,7 @@
 import type { AccentColor, CustomAccent } from '@/themes/types';
 import type { Theme, Language } from '@/stores/types';
 import type { WindowSize, WindowPosition, ScreenshotFrameRate } from '@/types/config';
-import { normalizeBuiltinSkinId, type BuiltinSkinId } from '@/skins/types';
+import { DEFAULT_BUILTIN_SKIN_ID, normalizeBuiltinSkinId, type BuiltinSkinId } from '@/skins/types';
 import { loggers } from '@/utils/logger';
 
 const log = loggers.config;
@@ -32,7 +32,7 @@ export interface WebUIAppearance {
 const defaultAppearance: WebUIAppearance = {
   theme: 'system',
   accentColor: 'emerald',
-  skinId: 'default',
+  skinId: DEFAULT_BUILTIN_SKIN_ID,
   skinReducedMotion: false,
   skinBbDubaiAnimated: true,
   language: 'system',
@@ -147,7 +147,7 @@ export function patchWebUILayout(patch: Partial<WebUILayout>): void {
  * generateConfig 序列化时使用此缓存，避免 WebUI 本地偏好回写覆盖桌面端设置。
  */
 let _backendAppearance: Partial<WebUIAppearance> = {
-  skinId: 'default',
+  skinId: DEFAULT_BUILTIN_SKIN_ID,
   skinReducedMotion: false,
   skinBbDubaiAnimated: true,
 };

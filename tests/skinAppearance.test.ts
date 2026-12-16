@@ -76,9 +76,10 @@ async function harness(desktop: boolean) {
   };
 }
 
-test('desktop skin preferences survive config round trips and old configurations use defaults', async () => {
+test('desktop defaults to BB Dubai and preserves saved skin choices', async () => {
   const h = await harness(true);
   try {
+    assert.equal(h.store.useAppStore.getState().skinId, 'bb-dubai-purple');
     h.data.set(appearanceKey, JSON.stringify({ skinId: 'deepseek', skinReducedMotion: false }));
     const untouchedBrowserPreferences = h.data.get(appearanceKey);
     h.store.useAppStore
@@ -104,9 +105,11 @@ test('desktop skin preferences survive config round trips and old configurations
     assert.equal(h.data.get(appearanceKey), untouchedBrowserPreferences);
 
     h.store.useAppStore.getState().importConfig(config());
-    assert.equal(h.store.useAppStore.getState().skinId, 'default');
+    assert.equal(h.store.useAppStore.getState().skinId, 'bb-dubai-purple');
     assert.equal(h.store.useAppStore.getState().skinReducedMotion, false);
     assert.equal(h.store.useAppStore.getState().skinBbDubaiAnimated, true);
+    h.store.useAppStore.getState().importConfig(config({ skinId: 'default' }));
+    assert.equal(h.store.useAppStore.getState().skinId, 'default');
     const invalid = config();
     Object.assign(invalid.settings, { skinId: 'external-skin', skinReducedMotion: 'true' });
     h.store.useAppStore.getState().importConfig(invalid);
@@ -192,9 +195,9 @@ test('WebUI skin preferences remain local when saving unrelated backend configur
     assert.equal(h.store.useAppStore.getState().skinReducedMotion, true);
     const legacySaved = h.store.captureConfigForDraft();
     assert.ok(legacySaved);
-    assert.equal(legacySaved.settings.skinId, 'default');
+    assert.equal(legacySaved.settings.skinId, 'bb-dubai-purple');
     assert.equal(legacySaved.settings.skinReducedMotion, false);
-    assert.equal(h.appearance.getBackendAppearance().skinId, 'default');
+    assert.equal(h.appearance.getBackendAppearance().skinId, 'bb-dubai-purple');
     assert.equal(h.appearance.getBackendAppearance().skinReducedMotion, false);
   } finally {
     await h.close();
@@ -204,6 +207,8 @@ test('WebUI skin preferences remain local when saving unrelated backend configur
 test('WebUI appearance storage restores skin choices and normalizes old or invalid local records', async () => {
   const h = await harness(false);
   try {
+    h.store.useAppStore.getState().importConfig(config());
+    assert.equal(h.store.useAppStore.getState().skinId, 'bb-dubai-purple');
     h.appearance.patchWebUIAppearance({ skinId: 'deepseek', skinReducedMotion: true });
     const saved = h.appearance.loadWebUIAppearance();
     assert.equal(saved?.skinId, 'deepseek');
@@ -213,12 +218,12 @@ test('WebUI appearance storage restores skin choices and normalizes old or inval
     assert.equal(h.appearance.loadWebUIAppearance()?.skinReducedMotion, true);
 
     h.data.set(appearanceKey, JSON.stringify({ theme: 'dark' }));
-    assert.equal(h.appearance.loadWebUIAppearance()?.skinId, 'default');
+    assert.equal(h.appearance.loadWebUIAppearance()?.skinId, 'bb-dubai-purple');
     assert.equal(h.appearance.loadWebUIAppearance()?.skinReducedMotion, false);
     h.store.useAppStore
       .getState()
       .importConfig(config({ skinId: 'deepseek', skinReducedMotion: true }));
-    assert.equal(h.store.useAppStore.getState().skinId, 'default');
+    assert.equal(h.store.useAppStore.getState().skinId, 'bb-dubai-purple');
     assert.equal(h.store.useAppStore.getState().skinReducedMotion, false);
 
     h.data.set(
