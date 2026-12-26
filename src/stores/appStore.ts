@@ -541,7 +541,7 @@ export const useAppStore = create<AppState>()(
 
         // 将关闭的实例添加到最近关闭列表
         let newRecentlyClosed = state.recentlyClosed;
-        if (instanceToClose) {
+        if (instanceToClose && !instanceToClose.mcpSourceId) {
           const closedRecord: RecentlyClosedInstance = {
             id: instanceToClose.id,
             name: instanceToClose.name,
@@ -1269,6 +1269,7 @@ export const useAppStore = create<AppState>()(
 
       const newInstance: Instance = {
         ...sourceInstance,
+        mcpSourceId: undefined,
         id: newId,
         name: `${sourceInstance.name}${i18n.t('common.copySuffix')}`,
         selectedTasks: sourceInstance.selectedTasks.map((t) => ({
@@ -1527,6 +1528,14 @@ export const useAppStore = create<AppState>()(
         };
       });
 
+      // Web edits only replace persistent tabs. Retain active desktop-only queues.
+      const temporary = get().instances.filter((inst) => inst.mcpSourceId);
+      for (const temp of temporary) {
+        const idx = instances.findIndex((tab) => tab.id === temp.id);
+        if (idx < 0) instances.push(temp);
+        else instances[idx] = temp;
+      }
+
       // 恢复选中的控制器和资源状态，同时校验它们在当前 interface 中是否仍然存在
       const validControllerNames = new Set(pi?.controller.map((c) => c.name) || []);
       const validResourceNames = new Set(pi?.resource.map((r) => r.name) || []);
@@ -1602,7 +1611,9 @@ export const useAppStore = create<AppState>()(
 
       // 恢复最后激活的实例
       // ID，如果保存的实例仍存在则使用它，否则回退到第一个实例
-      const savedActiveId = config.lastActiveInstanceId;
+      const savedActiveId =
+        temporary.find((tab) => tab.id === get().activeInstanceId)?.id ??
+        config.lastActiveInstanceId;
       const activeInstanceId =
         savedActiveId && instances.some((i) => i.id === savedActiveId)
           ? savedActiveId
@@ -2632,6 +2643,10 @@ const _isWebUI = !isTauri();
 function generateConfig(): MxuConfig {
   const state = useAppStore.getState();
   const pi = state.projectInterface;
+  const persistent = state.instances.filter((tab) => !tab.mcpSourceId);
+  const activeSource = state.instances.find(
+    (tab) => tab.id === state.activeInstanceId,
+  )?.mcpSourceId;
   const projectName = pi?.name;
   const persistTasks = (tasks: SavedTask[]): SavedTask[] =>
     tasks.map((t) => ({
@@ -2640,7 +2655,7 @@ function generateConfig(): MxuConfig {
     }));
   return {
     version: '1.0',
-    instances: state.instances.map((inst) => ({
+    instances: persistent.map((inst) => ({
       id: inst.id,
       name: inst.name,
       controllerId: inst.controllerId,
@@ -2732,7 +2747,9 @@ function generateConfig(): MxuConfig {
     })),
     interfaceTaskSnapshot: state.projectInterface?.task.map((t) => t.name) || [],
     newTaskNames: state.newTaskNames,
-    lastActiveInstanceId: state.activeInstanceId || undefined,
+    lastActiveInstanceId: activeSource
+      ? (persistent.find((tab) => tab.id === activeSource)?.id ?? persistent[0]?.id)
+      : state.activeInstanceId || undefined,
     // 保存预设初始化标记
     presetInitialized: state.presetInitialized || undefined,
   };

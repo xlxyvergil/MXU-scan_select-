@@ -51,6 +51,9 @@ export const SHOW_RUN_LOGS_EVENT = 'mxu-show-run-logs';
 const MAX_LOGS_PER_RUN = 3000;
 
 interface ActiveRun {
+  onFinish?: (result: RunHistoryResult) => void;
+  onFocus?: (content: string) => void;
+  onTaskStart?: (taskId: number) => void;
   id: string;
   startedAt: Date;
   currentTaskId: number | null;
@@ -157,11 +160,49 @@ async function saveRecord(instanceId: string, record: RunHistoryRecord): Promise
   }
 }
 
+// updateInstance(isRunning: true) creates this record synchronously. Bind the
+// external ID before submission so even a one-frame run has the same history ID.
+export function bindLocalRun(
+  instanceId: string,
+  id: string,
+  finish: (result: RunHistoryResult) => void,
+  onFocus: (content: string) => void,
+) {
+  const run = activeRuns.get(instanceId);
+  if (!run || run.onFinish) return false;
+  run.id = id;
+  run.onFinish = finish;
+  run.onFocus = onFocus;
+  return true;
+}
+
+export function bindLocalTasks(
+  instanceId: string,
+  id: string,
+  taskIds: number[],
+  onTask: (index: number) => void,
+) {
+  const run = activeRuns.get(instanceId);
+  if (!run || run.id !== id) return;
+  run.onTaskStart = (taskId) => {
+    const index = taskIds.indexOf(taskId);
+    if (index >= 0) onTask(index);
+  };
+  if (run.currentTaskId !== null) run.onTaskStart(run.currentTaskId);
+}
+
+export function markRunFocus(instanceId: string, taskId: number, content: string) {
+  const run = activeRuns.get(instanceId);
+  if (run?.currentTaskId === taskId) run.onFocus?.(content);
+}
+
 function finishRun(instanceId: string, state: AppState) {
   const run = activeRuns.get(instanceId);
   if (!run) return;
   activeRuns.delete(instanceId);
-  void saveRecord(instanceId, buildRecord(instanceId, run, state, true));
+  const record = buildRecord(instanceId, run, state, true);
+  run.onFinish?.(record.result);
+  void saveRecord(instanceId, record);
 }
 
 /** 启动记录器（仅桌面端），在实例 isRunning 变化时开始/结束一次运行记录 */
@@ -234,6 +275,7 @@ export function markRunTaskStarted(instanceId: string, maaTaskId: number, name?:
   const run = activeRuns.get(instanceId);
   if (!run) return;
   run.currentTaskId = maaTaskId;
+  run.onTaskStart?.(maaTaskId);
   run.taskStatus.set(maaTaskId, 'running');
   if (name) run.taskNames.set(maaTaskId, name);
 }

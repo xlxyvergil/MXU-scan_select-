@@ -1759,16 +1759,17 @@ pub fn stop_task_impl(
     app: &tauri::AppHandle,
     state: &Arc<MaaState>,
     instance_id: &str,
+    expected_local_run_id: Option<&str>,
 ) -> Result<(), String> {
     let completion = {
         let mut instances = state.instances.lock().map_err(|e| e.to_string())?;
         let instance = instances.get_mut(instance_id).ok_or("Instance not found")?;
+        let tasker = instance.tasker.as_ref();
+        let running = tasker.is_some_and(|tasker| tasker.running());
+        let submitting = instance.cancel_submission_for_stop(expected_local_run_id, running)?;
         // Serialize focus reopening and cancellation with queue admission. Always
         // release a modal waiter before posting the framework stop operation.
         super::focus::cancel_instance(instance_id);
-        let submitting = instance.run_completion.cancel_submission();
-        let tasker = instance.tasker.as_ref();
-        let running = tasker.is_some_and(|tasker| tasker.running());
 
         // Cleanup counts as running for UI queries, but must not post a new
         // framework stop job once its Tasker is idle.
@@ -1809,8 +1810,9 @@ pub fn maa_stop_task(
     app: tauri::AppHandle,
     state: State<Arc<MaaState>>,
     instance_id: String,
+    expected_local_run_id: Option<String>,
 ) -> Result<(), String> {
-    let result = stop_task_impl(&app, &state, &instance_id);
+    let result = stop_task_impl(&app, &state, &instance_id, expected_local_run_id.as_deref());
     if result.is_ok() {
         super::utils::emit_state_changed(&app, &instance_id, "task-stopped");
     }

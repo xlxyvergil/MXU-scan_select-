@@ -566,8 +566,15 @@ pub async fn start_tasks_impl(
     reset_state: bool,
     controller_info: Option<ControllerInfo>,
     startup_run: bool,
+    local_run_id: Option<String>,
 ) -> Result<Vec<i64>, String> {
     info!("start_tasks_impl called");
+    if local_run_id
+        .as_ref()
+        .is_some_and(|id| !reset_state || id.trim().is_empty())
+    {
+        return Err("LOCAL_RUN_MISMATCH".into());
+    }
 
     // 和手动提权串行化，按实际提交到 Tasker 的结果记录本次启动任务。
     let startup_tasks = if startup_run {
@@ -594,7 +601,7 @@ pub async fn start_tasks_impl(
     let start_state = Arc::clone(maa_state);
     let start_app = app.clone();
     let start_instance_id = instance_id.clone();
-    let _start_permit = tauri::async_runtime::spawn_blocking(move || {
+    let start_permit = tauri::async_runtime::spawn_blocking(move || {
         super::utils::acquire_task_start(
             &start_state,
             &start_app,
@@ -605,6 +612,7 @@ pub async fn start_tasks_impl(
     })
     .await
     .map_err(|e| e.to_string())??;
+    let start_permit = Arc::new(start_permit);
 
     info!("instance_id: {}", instance_id);
     info!("task count: {}", tasks.len());
@@ -621,6 +629,12 @@ pub async fn start_tasks_impl(
         let instance = instances.get_mut(&instance_id).ok_or("INSTANCE_REPLACED")?;
         if !Arc::ptr_eq(&instance.run_completion, &completion) {
             return Err("INSTANCE_REPLACED".to_string());
+        }
+        if let Some(id) = local_run_id {
+            if instance.stop_in_progress || completion.submission_cancelled() {
+                return Err("TASKER_STOPPING".into());
+            }
+            instance.bind_local_run(id, &start_permit);
         }
         debug!("[start_tasks] Instance found: {}", instance_id);
 
@@ -1015,6 +1029,7 @@ pub async fn maa_start_tasks(
     reset_state: Option<bool>,
     controller_info: Option<ControllerInfo>,
     startup_run: Option<bool>,
+    local_run_id: Option<String>,
 ) -> Result<Vec<i64>, String> {
     start_tasks_impl(
         app,
@@ -1028,6 +1043,7 @@ pub async fn maa_start_tasks(
         reset_state.unwrap_or(true),
         controller_info,
         startup_run.unwrap_or(false),
+        local_run_id,
     )
     .await
 }

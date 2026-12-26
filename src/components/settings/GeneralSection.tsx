@@ -147,7 +147,9 @@ export function GeneralSection() {
   // 构建下拉选项列表
   const dropdownOptions = [
     { id: '', name: t('settings.autoStartInstanceNone') },
-    ...instances.map((inst) => ({ id: inst.id, name: inst.name })),
+    ...instances
+      .filter((inst) => !inst.mcpSourceId)
+      .map((inst) => ({ id: inst.id, name: inst.name })),
   ];
   const selectedOption = dropdownOptions.find((opt) => opt.id === (autoStartInstanceId ?? ''));
 

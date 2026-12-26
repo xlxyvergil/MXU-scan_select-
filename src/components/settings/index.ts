@@ -7,3 +7,4 @@ export { DebugSection } from './DebugSection';
 export { AboutSection } from './AboutSection';
 export { CustomAccentModal } from './CustomAccentModal';
 export { WebServerSection } from './WebServerSection';
+export { LocalControlSection, useLocalControlAvailable } from './LocalControlSection';

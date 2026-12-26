@@ -8,7 +8,7 @@ use std::process::Child;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use super::run_completion::TaskOutcome;
+use super::run_completion::{StartPermit, TaskOutcome};
 use serde::{Deserialize, Serialize};
 
 use maa_framework::agent_client::AgentClient;
@@ -494,6 +494,69 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     #[test]
+    fn local_stop_cancels_only_its_own_agent_start() {
+        let mut instance = InstanceRuntime::default();
+        let permit = Arc::new(instance.run_completion.acquire_start());
+        instance.prepare_submission(true).unwrap();
+        instance.bind_local_run("current".into(), &permit);
+        assert_eq!(
+            instance
+                .cancel_submission_for_stop(Some("old"), false)
+                .unwrap_err(),
+            "LOCAL_RUN_MISMATCH"
+        );
+        assert!(!instance.run_completion.submission_cancelled());
+        assert!(instance
+            .cancel_submission_for_stop(Some("current"), false)
+            .unwrap());
+        assert!(instance.run_completion.submission_cancelled());
+        instance.begin_stop();
+        assert!(instance
+            .cancel_submission_for_stop(Some("current"), true)
+            .is_err());
+    }
+
+    #[test]
+    fn failed_local_start_cannot_cancel_the_next_submission_waiting_for_the_lock() {
+        let mut instance = InstanceRuntime::default();
+        let permit = Arc::new(instance.run_completion.acquire_start());
+        instance.prepare_submission(true).unwrap();
+        instance.bind_local_run("old".into(), &permit);
+        drop(permit); // Agent failed to initialize before any task was submitted.
+
+        let _next = instance.run_completion.acquire_start();
+        assert!(instance
+            .cancel_submission_for_stop(Some("old"), false)
+            .is_err());
+        assert!(!instance.run_completion.submission_cancelled());
+        // A raw HTTP submission after idle is a new queue even with reset_state=false.
+        assert!(instance.prepare_submission(false).unwrap());
+        assert!(instance
+            .cancel_submission_for_stop(Some("old"), true)
+            .is_err());
+        assert!(!instance.run_completion.submission_cancelled());
+        assert!(instance.cancel_submission_for_stop(None, false).unwrap());
+    }
+
+    #[test]
+    fn local_stop_tracks_the_active_queue_through_appends_but_not_cleanup() {
+        let mut instance = InstanceRuntime::default();
+        let permit = Arc::new(instance.run_completion.acquire_start());
+        instance.prepare_submission(true).unwrap();
+        instance.bind_local_run("run".into(), &permit);
+        drop(permit);
+        assert!(instance.prepare_submission_for(true, true).is_err());
+        assert!(!instance.prepare_submission_for(true, false).unwrap());
+        assert!(!instance
+            .cancel_submission_for_stop(Some("run"), true)
+            .unwrap());
+        instance.begin_completion(true);
+        assert!(instance
+            .cancel_submission_for_stop(Some("run"), true)
+            .is_err());
+    }
+
+    #[test]
     fn shared_controller_callbacks_follow_subscription_lifecycle() {
         let subscribers = ControllerEventSubscribers::default();
         let received = Arc::new(Mutex::new(Vec::new()));
@@ -651,6 +714,12 @@ pub struct AllInstanceStates {
     pub cached_gamescope_instances: Vec<GamescopeInstance>,
 }
 
+/// 仅在进程内使用，不进入 HTTP 状态及配置。弱引用不会延长启动许可的寿命。
+struct LocalRun {
+    id: String,
+    submission: std::sync::Weak<StartPermit>,
+}
+
 /// 实例运行时状态（持有 MaaFramework 对象句柄）
 #[derive(Default)]
 pub struct InstanceRuntime {
@@ -677,6 +746,7 @@ pub struct InstanceRuntime {
     pub task_run_state: TaskRunState,
     /// 本轮任务真正空闲并完成 Agent 注销后才允许开始下一轮。
     pub run_completion: Arc<super::run_completion::RunCompletion>,
+    local_run: Option<LocalRun>,
     /// MaaTaskId → 终态；不依赖可选的 UI selected_task_id 映射。
     pub task_results: HashMap<i64, TaskOutcome>,
     /// fork 扩展：本轮队列的第一个真正启动任务只发一次 Started 事件。
@@ -686,6 +756,38 @@ pub struct InstanceRuntime {
 }
 
 impl InstanceRuntime {
+    pub(super) fn bind_local_run(&mut self, id: String, permit: &Arc<StartPermit>) {
+        self.local_run = Some(LocalRun {
+            id,
+            submission: Arc::downgrade(permit),
+        });
+    }
+
+    /// 在实例锁内、取消弹窗或提交任何停止操作之前调用。普通停止沿用原语义。
+    pub(super) fn cancel_submission_for_stop(
+        &self,
+        expected_local_run_id: Option<&str>,
+        running: bool,
+    ) -> Result<bool, String> {
+        let Some(expected) = expected_local_run_id else {
+            return Ok(self.run_completion.cancel_submission());
+        };
+        let owner = self
+            .local_run
+            .as_ref()
+            .filter(|run| run.id == expected)
+            .ok_or("LOCAL_RUN_MISMATCH")?;
+        // 新提交可能已拿到许可，正等待实例锁。只有本次绑定的许可仍在时才能
+        // cancel_submission，不能根据共享的 starting 标志取消下一轮启动。
+        if let Some(_permit) = owner.submission.upgrade() {
+            return Ok(self.run_completion.cancel_submission());
+        }
+        if !running {
+            return Err("LOCAL_RUN_MISMATCH".into());
+        }
+        Ok(false)
+    }
+
     /// Start a new framework queue after idle, including raw tasks and appends
     /// admitted only after the previous completion worker finished.
     pub fn prepare_submission(&mut self, reset_state: bool) -> Result<bool, String> {
@@ -711,6 +813,7 @@ impl InstanceRuntime {
         }
         self.stop_in_progress = false;
         self.stop_started_at = None;
+        self.local_run = None;
         self.task_ids.clear();
         self.task_results.clear();
         self.first_task_started = false;
@@ -796,6 +899,7 @@ impl InstanceRuntime {
         &mut self,
         succeeded: bool,
     ) -> Option<(Option<Tasker>, Arc<super::run_completion::RunCompletion>)> {
+        self.local_run = None;
         self.task_run_state.overall_status =
             Some(if succeeded { "Succeeded" } else { "Failed" }.to_string());
         self.task_ids.clear();

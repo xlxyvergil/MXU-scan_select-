@@ -609,14 +609,14 @@ export const maaService = {
    * 停止任务
    * @param instanceId 实例 ID
    */
-  async stopTask(instanceId: string): Promise<void> {
+  async stopTask(instanceId: string, expectedLocalRunId?: string): Promise<void> {
     log.info('停止任务, 实例:', instanceId);
     if (!isTauri()) {
       await apiPost(`/maa/instances/${instanceId}/tasks/stop`);
       log.info('停止任务请求已发送 (HTTP)');
       return;
     }
-    await invoke('maa_stop_task', { instanceId });
+    await invoke('maa_stop_task', { instanceId, expectedLocalRunId });
     log.info('停止任务请求已发送');
   },
 
@@ -778,8 +778,10 @@ export const maaService = {
     controllerInfo?: ControllerTelemetryInfo,
     logRedactSecrets?: string[],
     startupRun = false,
+    local?: { runId: string; beforeSubmit: () => boolean },
   ): Promise<number[]> {
     await this.registerLogSecrets(logRedactSecrets);
+    if (local && (!isTauri() || !local.beforeSubmit())) return [];
     log.info('启动任务, 实例:', instanceId, ', 任务数:', tasks.length, ', cwd:', cwd || '.');
     tasks.forEach((task, i) => {
       const override =
@@ -816,6 +818,7 @@ export const maaService = {
     const taskIds = await taskOperation(() =>
       invoke<number[]>('maa_start_tasks', {
         instanceId,
+        localRunId: local?.runId,
         tasks,
         agentConfigs: hasAgent ? agentConfigs : null,
         cwd: cwd || '.',

@@ -38,7 +38,10 @@ function cleanupTaskState(instanceId: string) {
   state.clearScheduleExecution(instanceId);
 }
 
-export async function stopInstanceTasks(instanceId: string): Promise<boolean> {
+export async function stopInstanceTasks(
+  instanceId: string,
+  expectedLocalRunId?: string,
+): Promise<boolean> {
   const existing = stopPromises.get(instanceId);
   if (existing) {
     return existing;
@@ -48,10 +51,11 @@ export async function stopInstanceTasks(instanceId: string): Promise<boolean> {
     log.info(`[task-stop#${instanceId}] 停止任务`);
 
     try {
-      await maaService.stopTask(instanceId);
+      await maaService.stopTask(instanceId, expectedLocalRunId);
       // 停止请求被后端接受后才记为手动停止，避免停止失败但任务正常跑完时被误记
       markRunStopRequested(instanceId);
     } catch (error) {
+      if (expectedLocalRunId) throw error;
       const stillRunning = await maaService.isRunning(instanceId).catch(() => null);
       if (stillRunning !== false) {
         throw error;

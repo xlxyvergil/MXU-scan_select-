@@ -86,6 +86,8 @@ import { Toaster, toast } from 'sonner';
 import { loadWebUIAppearance, loadWebUILayout } from '@/services/appearanceStorage';
 import { mergeRuntimeLogs, removeLegacyPersistedRuntimeLogs } from '@/utils/runtimeLogMerge';
 import { initRunHistoryRecorder, markRunStopRequested } from '@/services/runHistoryService';
+import { attachLocalControl } from '@/services/localControlBridge';
+import { LocalControlConfirmation } from '@/components/LocalControlConfirmation';
 import { getCurrentLogFileName } from '@/utils/logger';
 import {
   isTauri,
@@ -1005,6 +1007,7 @@ function AppContent() {
       // 完成配置加载后，允许后续状态变更自动保存
       markFallbackConfigReady(captureConfigForDraft());
       setConfigPersistenceReady(true);
+      attachLocalControl();
 
       // 浏览器沿用加载 interface 时成功的地址，不用后端内部监听端口覆盖反代 origin。
       if (!isTauri()) {
@@ -2050,6 +2053,7 @@ function AppContent() {
   const toaster = (
     <>
       <FocusDialogs />
+      <LocalControlConfirmation />
       <Toaster
         theme={resolveThemeMode(theme)}
         position="bottom-center"

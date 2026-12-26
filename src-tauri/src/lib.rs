@@ -2,6 +2,8 @@ pub mod commands;
 pub mod early_log;
 #[cfg(windows)]
 pub mod elevation;
+#[cfg(windows)]
+mod local_control;
 mod mxu_actions;
 pub mod screenshot_service;
 #[cfg(windows)]
@@ -32,7 +34,10 @@ pub fn run() {
     early_log::info("mxu_lib", "[startup] 开始构建 Tauri 应用");
     let build_start = Instant::now();
 
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(windows)]
+    let builder = builder.on_page_load(local_control::page_load);
+    let app = builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
@@ -260,6 +265,8 @@ pub fn run() {
 
             // DLL 加载完成后再注册 maa_state（确保 lib_dir 已设置）
             app.manage(maa_state);
+            #[cfg(windows)]
+            local_control::setup(app);
 
             // 初始化系统托盘
             if let Err(e) = tray::init_tray(app.handle()) {
@@ -274,6 +281,12 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            #[cfg(windows)]
+            local_control::attach_local_control,
+            #[cfg(windows)]
+            local_control::configure_local_control,
+            #[cfg(windows)]
+            local_control::reply_local_control,
             commands::log_secrets::register_log_secrets,
             commands::model_list::list_openai_models,
             commands::focus::pending_focus,

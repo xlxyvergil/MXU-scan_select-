@@ -14,6 +14,7 @@ import {
   LayoutGrid,
   ChevronRight,
   Globe,
+  Bot,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useIsMobile } from '@/hooks/useIsMobile';
@@ -34,6 +35,8 @@ import {
   AboutSection,
   CustomAccentModal,
   WebServerSection,
+  LocalControlSection,
+  useLocalControlAvailable,
 } from './settings';
 
 interface SettingsPageProps {
@@ -150,6 +153,7 @@ function TaskSettingsSection({
 
 export function SettingsPage({ onClose }: SettingsPageProps) {
   const { t } = useTranslation();
+  const localControlAvailable = useLocalControlAvailable();
   const {
     setCurrentPage,
     projectInterface,
@@ -273,6 +277,9 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
     items.push({ id: 'general', icon: Settings2, labelKey: 'settings.general' });
     items.push({ id: 'hotkeys', icon: Keyboard, labelKey: 'settings.hotkeys' });
     items.push({ id: 'webserver', icon: Globe, labelKey: 'webserver.title' });
+    if (localControlAvailable) {
+      items.push({ id: 'local-control', icon: Bot, labelKey: 'localControl.title' });
+    }
     if (projectInterface?.mirrorchyan_rid) {
       items.push({ id: 'update', icon: Download, labelKey: 'mirrorChyan.title' });
     }
@@ -281,7 +288,7 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
       { id: 'about', icon: Info, labelKey: 'about.title' },
     );
     return items;
-  }, [projectInterface?.mirrorchyan_rid, settingsSections.length]);
+  }, [localControlAvailable, projectInterface?.mirrorchyan_rid, settingsSections.length]);
 
   // 当前高亮的 section
   const [activeSection, setActiveSection] = useState('appearance');
@@ -515,6 +522,8 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
 
             {/* Web 服务设置 */}
             <WebServerSection />
+
+            {localControlAvailable && <LocalControlSection />}
 
             {/* MirrorChyan 更新设置 */}
             <UpdateSection />

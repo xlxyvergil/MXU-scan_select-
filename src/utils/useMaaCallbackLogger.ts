@@ -15,6 +15,7 @@ import i18n, { getInterfaceLangKey } from '@/i18n';
 import { getMxuSpecialTask, MXU_POWER_ENTRY } from '@/types/specialTasks';
 import {
   flushRunHistory,
+  markRunFocus,
   markRunTaskFinished,
   markRunTaskStarted,
 } from '@/services/runHistoryService';
@@ -333,6 +334,9 @@ function handleCallback(
   const focusEntry = focusTemplateEntry ? parseFocusEntry(focusTemplateEntry) : undefined;
   if (focusEntry) {
     const { content: focusTemplate, displayChannels } = focusEntry;
+    if (message === 'Node.Action.Starting' && typeof details.task_id === 'number') {
+      markRunFocus(instanceId, details.task_id, focusTemplate);
+    }
 
     resolveFocusContent(focusTemplate, details)
       .then((resolved) => {

@@ -73,7 +73,8 @@ import {
 } from '@/components/connection/callbackCache';
 import { scheduleService } from '@/services/scheduleService';
 import { stopInstanceTasks } from '@/services/taskStopService';
-import { SHOW_RUN_LOGS_EVENT } from '@/services/runHistoryService';
+import { bindLocalRun, bindLocalTasks, SHOW_RUN_LOGS_EVENT } from '@/services/runHistoryService';
+import { localControl } from '@/services/localControlBridge';
 import { taskStartService, type TaskStartOptions } from '@/services/taskStartService';
 import { isTaskSelectedForRun, filterTasksForRun } from '@/utils/taskRunFilter';
 import { isTauri } from '@/utils/paths';
@@ -344,6 +345,8 @@ export function Toolbar({ showAddPanel, onToggleAddPanel, className }: ToolbarPr
       const { schedulePolicyName, onPhaseChange, startFromTaskId, singleTaskId, startupRun } =
         options || {};
       const targetId = targetInstance.id;
+      const local = options?.localControl;
+      if (local ? !local.canSubmit() : localControl.reserved(targetId)) return false;
       const targetTasks = targetInstance.selectedTasks || [];
       lastStartCancelledRef.current = false;
       let failureStage: 'controller' | 'resource' | undefined;
@@ -394,6 +397,15 @@ export function Toolbar({ showAddPanel, onToggleAddPanel, className }: ToolbarPr
       // 如果有任务因不兼容被跳过，记录警告
       const compatibleTaskIds = new Set(compatibleTasks.map((t) => t.id));
       const skippedTasks = tasksToRun.filter((t) => !compatibleTaskIds.has(t.id));
+      if (
+        local &&
+        (skippedTasks.length ||
+          compatibleTasks.some(
+            (task) =>
+              isPretaskName(task.taskName) || (!local.player && getMxuSpecialTask(task.taskName)),
+          ))
+      )
+        return false;
       if (skippedTasks.length > 0) {
         log.warn(
           `实例 ${targetInstance.name}: ${t('taskList.tasksSkippedDueToIncompatibility', { count: skippedTasks.length })}`,
@@ -832,7 +844,13 @@ export function Toolbar({ showAddPanel, onToggleAddPanel, className }: ToolbarPr
 
             if (controllerType === 'Adb' && savedDevice.adbDeviceName) {
               const devices = await maaService.findAdbDevices();
-              const matchedDevice = findMatchingAdbDevice(devices, savedDevice);
+              const matchedDevice = local
+                ? findMatchingAdbDevice(
+                    devices,
+                    { adbDeviceAddress: savedDevice.adbDeviceAddress },
+                    true,
+                  )
+                : findMatchingAdbDevice(devices, savedDevice);
               if (!matchedDevice) {
                 return failStart(
                   t('taskList.autoConnect.deviceNotFound', { name: savedDevice.adbDeviceName }),
@@ -852,7 +870,8 @@ export function Toolbar({ showAddPanel, onToggleAddPanel, className }: ToolbarPr
             } else if (isDesktopWindowControllerType(controllerType) && savedDevice.windowName) {
               const { classRegex, titleRegex } = getDesktopWindowFilters(controller);
               const windows = await maaService.findWin32Windows(classRegex, titleRegex);
-              const matchedWindow = windows.find((w) => w.window_name === savedDevice.windowName);
+              const matches = windows.filter((w) => w.window_name === savedDevice.windowName);
+              const matchedWindow = local && matches.length !== 1 ? undefined : matches[0];
               if (!matchedWindow) {
                 return failStart(
                   t('taskList.autoConnect.windowNotFound', { name: savedDevice.windowName }),
@@ -883,6 +902,7 @@ export function Toolbar({ showAddPanel, onToggleAddPanel, className }: ToolbarPr
             }
           } else if (controllerType) {
             // 没有保存的设备配置，自动搜索并连接第一个结果
+            if (local) return false;
             log.info(`实例 ${targetInstance.name}: 自动搜索设备并连接...`);
             onPhaseChange?.('searching');
 
@@ -976,6 +996,7 @@ export function Toolbar({ showAddPanel, onToggleAddPanel, className }: ToolbarPr
             // Start the cache before posting, including native/synthetic callbacks
             // which can arrive before connectController returns its operation ID.
             await startGlobalCallbackListener();
+            if (local && !local.canSubmit()) return false;
             const ctrlId = await maaService.connectController(targetId, config);
             registerCtrlIdName(targetId, ctrlId, deviceName, targetType);
             // A state-changed notification belongs to the instance, not this request.
@@ -1081,6 +1102,7 @@ export function Toolbar({ showAddPanel, onToggleAddPanel, className }: ToolbarPr
           });
         }
 
+        if (local && runnableTasks.length !== tasksToRun.length) return false;
         if (runnableTasks.length === 0) {
           return failStart(t('taskList.autoConnect.noRunnableTasks'));
         }
@@ -1132,9 +1154,19 @@ export function Toolbar({ showAddPanel, onToggleAddPanel, className }: ToolbarPr
             })
           : undefined;
 
-        updateInstance(targetId, { isRunning: true });
-        setInstanceTaskStatus(targetId, 'Running');
-        setShowAddTaskPanel(false);
+        const beginRun = () => {
+          if (local && !local.canSubmit()) return false;
+          updateInstance(targetId, { isRunning: true });
+          if (local && !bindLocalRun(targetId, local.runId, local.finish, local.onFocus)) {
+            updateInstance(targetId, { isRunning: false });
+            return false;
+          }
+          setInstanceTaskStatus(targetId, 'Running');
+          setShowAddTaskPanel(false);
+          local?.submitting();
+          return true;
+        };
+        if (!local) beginRun();
 
         // 如果是定时执行，记录状态
         if (schedulePolicyName) {
@@ -1164,8 +1196,12 @@ export function Toolbar({ showAddPanel, onToggleAddPanel, className }: ToolbarPr
             projectInterface?.option ?? {},
           ),
           startupRun,
+          local && { runId: local.runId, beforeSubmit: beginRun },
         );
 
+        if (local && !startedTaskIds.length) return false;
+        if (local && startedTaskIds.length === runnableTasks.length)
+          bindLocalTasks(targetId, local.runId, startedTaskIds, local.onTask);
         startedTaskIds.forEach((maaTaskId, index) => {
           const runnable = runnableTasks[index];
           if (!runnable) {

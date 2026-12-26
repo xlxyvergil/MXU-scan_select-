@@ -1,9 +1,11 @@
 import type { Instance } from '@/types/interface';
+import type { LocalStart } from './localControl';
 import type { TaskRunFilterOptions } from '@/utils/taskRunFilter';
 
 export type AutoConnectPhase = 'idle' | 'searching' | 'connecting' | 'loading_resource';
 
 export interface TaskStartOptions extends TaskRunFilterOptions {
+  localControl?: LocalStart;
   /** 应用启动后自动执行的任务 */
   startupRun?: boolean;
   /** 定时策略名称（定时执行时传入） */

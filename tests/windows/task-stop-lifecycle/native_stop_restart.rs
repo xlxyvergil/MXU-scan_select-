@@ -87,6 +87,8 @@ fn batch_with_override(
         None,
         reset,
         None,
+        false,
+        None,
     ))
     .unwrap()
 }
@@ -309,8 +311,8 @@ fn native_stop_restart() {
     )
     .is_none());
     let late_marked = state.instances.lock().unwrap()[ID].stop_in_progress;
-    stop_task_impl(app, &state, ID).unwrap();
-    stop_task_impl(app, &state, ID).unwrap();
+    stop_task_impl(app, &state, ID, None).unwrap();
+    stop_task_impl(app, &state, ID, None).unwrap();
     let (did_restart, next_id) = mpsc::channel();
     let (request_start, in_start) = mpsc::channel();
     let next_app = app.clone();

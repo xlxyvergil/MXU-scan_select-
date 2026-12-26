@@ -471,6 +471,8 @@ export interface ActionConfig {
 // 多开实例状态
 export interface Instance {
   id: string;
+  /** A temporary, desktop-only queue bound to the paired source tab. */
+  mcpSourceId?: string;
   name: string;
   controllerId?: string;
   resourceId?: string;

@@ -521,7 +521,7 @@ const collectOptionOverrides = (
         : optionDef.type === 'input'
           ? optionDef.inputs || []
           : [];
-    let overrideStr = JSON.stringify(optionDef.pipeline_override);
+    const replacements = new Map<string, string | number | boolean>();
 
     for (const inputDef of inputDefs) {
       const inputName = inputDef.name;
@@ -542,55 +542,35 @@ const collectOptionOverrides = (
           [`{${inputName}.modifier2}`]: resolveKeyCode(modifiers[1] ?? ''),
         };
         for (const [placeholder, keyCode] of Object.entries(placeholderValues)) {
-          const escapedPlaceholder = placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          const intVal = keyCode || '0';
-          // 优先替换带引号的占位符（去掉引号，产出裸整数），再兜底替换未加引号写法
-          overrideStr = overrideStr.replace(new RegExp(`"${escapedPlaceholder}"`, 'g'), intVal);
-          overrideStr = overrideStr.replace(new RegExp(escapedPlaceholder, 'g'), intVal);
+          replacements.set(placeholder, Number(keyCode || '0'));
         }
         continue;
       }
 
-      const pipelineType = ('pipeline_type' in inputDef && inputDef.pipeline_type) || 'string';
-      const placeholder = `{${inputName}}`;
-      const escapedPlaceholder = placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const placeholderRegex = new RegExp(escapedPlaceholder, 'g');
-
-      if (pipelineType === 'int') {
-        overrideStr = overrideStr.replace(
-          new RegExp(`"${escapedPlaceholder}"`, 'g'),
-          inputVal || '0',
-        );
-        overrideStr = overrideStr.replace(placeholderRegex, inputVal || '0');
-      } else if (pipelineType === 'bool') {
-        const boolVal = ['true', '1', 'yes', 'y'].includes((inputVal || '').toLowerCase())
-          ? 'true'
-          : 'false';
-        overrideStr = overrideStr.replace(new RegExp(`"${escapedPlaceholder}"`, 'g'), boolVal);
-        overrideStr = overrideStr.replace(placeholderRegex, boolVal);
+      const kind = 'pipeline_type' in inputDef && inputDef.pipeline_type;
+      const key = '{' + inputName + '}';
+      if (kind === 'int') {
+        const number = Number(inputVal || '0');
+        if (!Number.isFinite(number)) {
+          loggers.task.warn('无效的数值输入，已跳过选项覆盖', optionKey);
+          return;
+        }
+        replacements.set(key, number);
+      } else if (kind === 'bool') {
+        replacements.set(key, ['true', '1', 'yes', 'y'].includes((inputVal || '').toLowerCase()));
       } else {
-        // 字符串值需要 JSON 转义，避免 Windows 路径中的 '\' 破坏 JSON
-        const stringVal = inputVal || '';
-        const escapedStringVal = JSON.stringify(stringVal).slice(1, -1);
-        // 优先替换被双引号包裹的完整占位符，保持 JSON 字符串结构正确
-        overrideStr = overrideStr.replace(
-          new RegExp(`"${escapedPlaceholder}"`, 'g'),
-          JSON.stringify(stringVal),
-        );
-        // 兜底替换未加引号的占位符（极少数写法）
-        overrideStr = overrideStr.replace(placeholderRegex, escapedStringVal);
+        replacements.set(key, inputVal);
       }
     }
 
-    try {
-      overrides.push(JSON.parse(overrideStr));
-    } catch (e) {
-      loggers.task.warn('解析选项覆盖失败:', {
-        errorMessage: e instanceof Error ? e.message : String(e),
-        errorStack: e instanceof Error ? e.stack : undefined,
-        overrideStr,
-      });
-    }
+    // Interpolate once on the original string values. Text such as dollar signs,
+    // JSON, Windows paths and other placeholders in a user's input is literal.
+    const encoded = JSON.stringify(optionDef.pipeline_override, (_key, value) => {
+      if (typeof value !== 'string') return value;
+      if (replacements.has(value)) return replacements.get(value);
+      return value.replace(/\{[^{}]+\}/g, (key) => String(replacements.get(key) ?? key));
+    });
+    overrides.push(JSON.parse(encoded));
   }
 };
 

@@ -775,6 +775,73 @@ export default {
       'Try enabling this if the app crashes immediately after starting tasks. Only use in this case, as it may reduce performance',
   },
 
+  localControl: {
+    title: 'AI assistant',
+    access: 'Local MCP access',
+    off: 'Off',
+    confirmEach: 'Confirm each run',
+    readOnly: 'Read only',
+    hint: 'The assistant can check one tab, browse available tasks, preview selected tasks and plan new queues. After restarting, grant access again and copy the new configuration.',
+    tab: 'Authorized tab',
+    chooseTab: 'Select a tab',
+    tabMissing: 'Tab closed. Revoke access.',
+    noTabs: 'Create a tab in the main window first',
+    allowRun: 'Allow run requests',
+    allowHint:
+      'Each start requires your approval here. The assistant can check or stop runs it requested.',
+    limits:
+      'Requests may include paid summons, selling items or PC actions available on this device and server. Review each task and approve only actions you requested.',
+    enable: 'Enable and generate configuration',
+    secretHint:
+      'The configuration contains a session key. Paste it only into a trusted assistant’s local MCP settings. Keep it out of chats and do not share it.',
+    copyCodex: 'Copy Codex config',
+    copyClaude: 'Copy Claude config',
+    copied: 'Configuration copied. Paste it into your assistant’s MCP settings and reconnect.',
+    revokeHint:
+      'Revoke access before changing the tab or permissions. Submitted tasks continue running unless you stop them in the main window.',
+    revoke: 'Revoke access',
+    enableFailed:
+      'Could not enable access. Check that your full Windows package includes the AI assistant, then select a tab and try again.',
+    revokeFailed: 'Could not verify revocation. Exit MaaFGO to invalidate the session key.',
+    copyFailed:
+      'Could not copy the configuration. Close any apps using the clipboard and try again.',
+    confirmTitle: 'AI assistant requests a run',
+    device: 'Device',
+    resource: 'Server',
+    temporaryName: 'Temporary AI tasks',
+    temporary:
+      'Approval opens a temporary tab with the same device and server. Your original tasks stay intact. The temporary tab closes when you exit.',
+    queue: 'Tasks to run in order ({{total}})',
+    empty: 'Not set',
+    check: 'Review the following actions, especially costs, external programs and PC operations.',
+    risks: {
+      battleCount:
+        'Repeat battles use 1–999 runs. The value after the arrow shows the effective target.',
+      ap: 'May use AP',
+      apples: 'May use apples to restore AP',
+      quartz: 'Rainbow apples spend Saint Quartz to restore AP',
+      paidQuartz: 'Spends paid Saint Quartz across banners',
+      tickets: 'Spends Summon Tickets',
+      teapot: 'Uses teapots',
+      teapotUnchecked: 'Teapot use is unchecked. Verify the in-game setting.',
+      flame: 'Automatically spends Lanterns of Chaldea and QP',
+      sale: 'May sell items. Check categories and rarities.',
+      enhance: 'Enhancement spends materials or QP',
+      exchange: 'Trades event items for rewards',
+      summon: 'Summons or lottery draws. Check counts and costs.',
+      revive: 'May spend Leyline Stones to revive',
+      launch: 'Runs a program on this PC. Verify its path, arguments and launch method.',
+      webhook: 'Sends a request to an external address',
+      killProcess: 'Ends a process. Unsaved work may be lost.',
+      power: 'Acts on this PC. Check the system action and save your work.',
+    },
+    startScreen: 'Check that the game is on the support selection, party setup or battle screen.',
+    screenshot: 'The screenshot stays on this computer. The assistant will not receive it.',
+    timeout: 'Auto-deny in {{seconds}}s',
+    reject: 'Deny',
+    allowOnce: 'Allow once',
+  },
+
   webserver: {
     title: 'Web Server',
     enabled: 'Enable Web Server',
