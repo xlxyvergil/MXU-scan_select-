@@ -56,8 +56,6 @@ export function InstallConfirmModal() {
     setInstallError,
     setJustUpdatedInfo,
     resetInstallState,
-    autoInstallPending,
-    setAutoInstallPending,
   } = useAppStore();
 
   const currentVersion = projectInterface?.version || '';
@@ -66,11 +64,14 @@ export function InstallConfirmModal() {
   // 判断是否为"刚更新完成"模式
   const isJustUpdatedMode = !!justUpdatedInfo;
 
-  // 开始安装
+  // 开始安装（由下方监听 installStatus === 'installing' 的 effect 单次触发，不在这里改状态）
   const handleInstall = useCallback(async () => {
-    if (!downloadSavePath || !basePath || !updateInfo) return;
+    if (!downloadSavePath || !basePath || !updateInfo) {
+      setInstallStatus('failed');
+      setInstallError(t('mirrorChyan.installFailed'));
+      return;
+    }
 
-    setInstallStatus('installing');
     setInstallError(null);
     setInstallStage('');
     setRestartFailed(false);
@@ -157,95 +158,23 @@ export function InstallConfirmModal() {
     setShowInstallConfirmModal(false); // 否则弹窗会盖住设置页
   }, [openUpdateSettings, setShowInstallConfirmModal]);
 
-  // 用于追踪是否已触发自动安装，避免重复执行
-  const autoInstallTriggered = useRef(false);
   // 用于追踪是否已触发自动重启，避免重复执行
   const autoRestartTriggered = useRef(false);
 
-  // 当模态框打开且 installStatus 为 'installing' 时自动开始安装
+  // 安装唯一入口：手动点击、自动安装、重启后恢复安装都只把 installStatus 置为 'installing'，
+  // 这里在同一状态周期内只触发一次 installUpdate，避免并发双发（installStatus 保持 'installing' 直到安装结束）
+  const installStarted = useRef(false);
   useEffect(() => {
-    if (
-      showInstallConfirmModal &&
-      installStatus === 'installing' &&
-      !autoInstallTriggered.current
-    ) {
-      autoInstallTriggered.current = true;
-      // 实际执行安装逻辑
-      (async () => {
-        if (!downloadSavePath || !basePath || !updateInfo) {
-          setInstallStatus('failed');
-          setInstallError('下载路径无效');
-          return;
-        }
-
-        setInstallError(null);
-        setInstallStage('');
-
-        try {
-          const success = await installUpdate({
-            zipPath: downloadSavePath,
-            targetDir: basePath,
-            newVersion: updateInfo.versionName,
-            projectName,
-            onProgress: (stage, detail) => {
-              const stageText = t(`mirrorChyan.installStages.${stage}`, stage);
-              if (detail) {
-                const detailText = t(`mirrorChyan.installStages.${detail}`, detail);
-                setInstallStage(`${stageText} (${detailText})`);
-              } else {
-                setInstallStage(stageText);
-              }
-            },
-          });
-
-          if (success) {
-            setInstallStatus('completed');
-          } else {
-            setInstallStatus('failed');
-            setInstallError(t('mirrorChyan.installFailed'));
-          }
-        } catch (error) {
-          loggers.ui.error('安装失败:', error instanceof Error ? error.message : error);
-          setInstallStatus('failed');
-          setInstallError(formatInstallError(error, t));
-        }
-      })();
-    }
-
-    // 重置标志当模态框关闭时
     if (!showInstallConfirmModal) {
-      autoInstallTriggered.current = false;
       autoRestartTriggered.current = false;
       setRestartFailed(false);
     }
-  }, [
-    showInstallConfirmModal,
-    installStatus,
-    downloadSavePath,
-    basePath,
-    updateInfo,
-    projectName,
-    setInstallStatus,
-    setInstallError,
-    t,
-  ]);
-
-  // 自动安装：由 tryAutoInstallUpdate 触发，通过 autoInstallPending 标记
-  useEffect(() => {
-    if (showInstallConfirmModal && autoInstallPending && installStatus === 'idle') {
-      setAutoInstallPending(false);
-      // 标记已触发，防止 handleInstall 设置 installStatus='installing' 后
-      // 上方的 installStatus==='installing' effect 再次调用 installUpdate（竞态双发）
-      autoInstallTriggered.current = true;
-      handleInstall();
+    if (installStatus !== 'installing') installStarted.current = false;
+    else if (showInstallConfirmModal && !installStarted.current) {
+      installStarted.current = true;
+      void handleInstall();
     }
-  }, [
-    showInstallConfirmModal,
-    autoInstallPending,
-    installStatus,
-    setAutoInstallPending,
-    handleInstall,
-  ]);
+  }, [showInstallConfirmModal, installStatus, handleInstall]);
 
   // 判断当前是否为可执行安装程序（exe/dmg）
   const isExeInstaller = downloadSavePath && isExecutableInstaller(downloadSavePath);
@@ -461,7 +390,7 @@ export function InstallConfirmModal() {
           {/* 下载完成，可以安装 */}
           {!isJustUpdatedMode && isDownloadComplete && installStatus === 'idle' && (
             <button
-              onClick={handleInstall}
+              onClick={() => setInstallStatus('installing')}
               className="flex items-center gap-2 px-4 py-2 text-sm bg-accent text-white hover:bg-accent-hover rounded-lg transition-colors"
             >
               <Download className="w-4 h-4" />
@@ -493,7 +422,7 @@ export function InstallConfirmModal() {
                 <button
                   onClick={() => {
                     resetInstallState();
-                    handleInstall();
+                    setInstallStatus('installing');
                   }}
                   className="flex items-center gap-2 px-4 py-2 text-sm bg-accent text-white hover:bg-accent-hover rounded-lg transition-colors"
                 >

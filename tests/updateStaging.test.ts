@@ -100,6 +100,27 @@ test('failed staging cleanup preserves the pending package and aborts before ext
   assert.equal(fixture.service.hasInstallFailedInSession(), true);
 });
 
+test('concurrent installUpdate calls share the running install instead of reporting a failure', async () => {
+  const fixture = installer();
+  const [first, second] = await Promise.all([
+    fixture.service.installUpdate(fixture.options),
+    fixture.service.installUpdate(fixture.options),
+  ]);
+  assert.equal(first, true);
+  assert.equal(second, true);
+  assert.deepEqual(fixture.calls, [
+    'validate_update_target',
+    'cleanup_extract_dir',
+    'extract_zip',
+    'backup-config',
+    'check_changes_json',
+    'apply_full_update',
+    'cleanup_extract_dir',
+    'move_file_to_old',
+    'cleanup_update_artifacts',
+  ]);
+});
+
 test('a manual retry after staging is released can extract and install the saved package', async () => {
   const fixture = installer();
   fixture.failCleanup(new Error('File in use'));
