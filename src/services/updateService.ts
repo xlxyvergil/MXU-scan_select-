@@ -24,8 +24,9 @@ const log = loggers.app;
 let isDownloading = false;
 // 下载是否被用户主动取消
 let downloadCancelled = false;
-// 安装互斥锁，防止并发 installUpdate 导致目录竞争
-let isInstalling = false;
+// 进行中的安装任务：并发调用复用同一个安装结果，
+// 避免重复调用撞互斥锁返回失败，让界面误报「安装失败」
+let inFlightInstall: Promise<boolean> | null = null;
 // 本次运行中是否有安装失败过：失败后不再自动重试，手动安装和下次启动不受影响
 let installFailedInSession = false;
 
@@ -1131,13 +1132,18 @@ function discardPendingPackage(): void {
  * 6. 清理临时文件
  * 7. 如果失败且未能回滚，尝试兜底：创建 v版本号 文件夹
  */
-export async function installUpdate(options: InstallUpdateOptions): Promise<boolean> {
-  if (isInstalling) {
-    log.warn('installUpdate: 已有安装正在进行，跳过重复调用');
-    return false;
+export function installUpdate(options: InstallUpdateOptions): Promise<boolean> {
+  if (inFlightInstall) {
+    log.warn('installUpdate: 已有安装正在进行，复用进行中的安装结果');
+    return inFlightInstall;
   }
-  isInstalling = true;
+  inFlightInstall = runInstallUpdate(options).finally(() => {
+    inFlightInstall = null;
+  });
+  return inFlightInstall;
+}
 
+async function runInstallUpdate(options: InstallUpdateOptions): Promise<boolean> {
   const { zipPath, targetDir, newVersion, projectName, onProgress } = options;
 
   log.info(`开始安装更新: ${zipPath} -> ${targetDir}`);
@@ -1323,8 +1329,6 @@ export async function installUpdate(options: InstallUpdateOptions): Promise<bool
   } catch (error) {
     installFailedInSession = true;
     throw error;
-  } finally {
-    isInstalling = false;
   }
 }
 

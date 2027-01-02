@@ -501,7 +501,6 @@ function AppContent() {
     if (!(state.mirrorChyanSettings.autoUpdateEnabled ?? true)) return;
     if (state.downloadStatus !== 'completed') return;
     if (state.installStatus !== 'idle') return;
-    if (state.autoInstallPending) return;
     if (autoTaskLaunchPendingRef.current) return;
     if (isAnyInstanceBusy(state)) return;
     // 本次运行中安装失败过则不再自动重试，避免反复失败；手动安装和下次启动不受影响
@@ -511,7 +510,8 @@ function AppContent() {
     }
 
     log.info('自动安装更新：条件满足，弹出安装');
-    state.setAutoInstallPending(true);
+    // 直接进入 installing，由 InstallConfirmModal 的单一触发入口执行安装
+    state.setInstallStatus('installing');
     state.setShowInstallConfirmModal(true);
   }, []);
 

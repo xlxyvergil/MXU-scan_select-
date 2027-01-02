@@ -113,8 +113,16 @@ fn zip_read_error(message: String, e: &zip::result::ZipError) -> ExtractError {
 }
 
 /// 解压压缩文件到指定目录，支持 zip 和 tar.gz/tgz 格式
+///
+/// 解压是全量 IO，放到阻塞线程池执行，避免卡住 UI 主线程（窗口「未响应」）
 #[tauri::command]
-pub fn extract_zip(zip_path: String, dest_dir: String) -> Result<(), ExtractError> {
+pub async fn extract_zip(zip_path: String, dest_dir: String) -> Result<(), ExtractError> {
+    tokio::task::spawn_blocking(move || extract_zip_blocking(zip_path, dest_dir))
+        .await
+        .map_err(|e| ExtractError::other(format!("解压任务执行失败: {}", e)))?
+}
+
+fn extract_zip_blocking(zip_path: String, dest_dir: String) -> Result<(), ExtractError> {
     ensure_update_path(std::path::Path::new(&dest_dir)).map_err(ExtractError::other)?;
     info!("extract_zip called: {} -> {}", zip_path, dest_dir);
 
@@ -317,7 +325,13 @@ pub fn cleanup_dir_contents(dir: &std::path::Path) -> (usize, usize) {
 /// 将文件或目录移动到 cache/old 文件夹，处理重名冲突
 /// 供前端调用，统一文件移动逻辑
 #[tauri::command]
-pub fn move_file_to_old(file_path: String) -> Result<(), String> {
+pub async fn move_file_to_old(file_path: String) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || move_file_to_old_blocking(file_path))
+        .await
+        .map_err(|e| format!("移动任务执行失败: {}", e))?
+}
+
+fn move_file_to_old_blocking(file_path: String) -> Result<(), String> {
     let path = std::path::Path::new(&file_path);
     move_to_old_folder(path)
 }
@@ -462,8 +476,22 @@ fn normalize_relative_path(raw: &str) -> &str {
 
 /// 应用增量更新：将 deleted 中的文件移动到 old 文件夹，然后复制新文件
 /// 即使移动旧文件失败，也会继续复制新文件，确保程序可用
+///
+/// 覆盖复制是全量 IO，放到阻塞线程池执行，避免卡住 UI 主线程
 #[tauri::command]
-pub fn apply_incremental_update(
+pub async fn apply_incremental_update(
+    extract_dir: String,
+    target_dir: String,
+    deleted_files: Vec<String>,
+) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || {
+        apply_incremental_update_blocking(extract_dir, target_dir, deleted_files)
+    })
+    .await
+    .map_err(|e| format!("增量更新任务执行失败: {}", e))?
+}
+
+fn apply_incremental_update_blocking(
     extract_dir: String,
     target_dir: String,
     deleted_files: Vec<String>,
@@ -519,7 +547,22 @@ pub fn apply_incremental_update(
 /// 任何一步失败都会回滚：删除已复制的新文件，并把移走的旧文件挪回原位，
 /// 保证安装目录要么全部是新版本，要么保持更新前的状态
 #[tauri::command]
-pub fn apply_full_update(extract_dir: String, target_dir: String) -> Result<(), ApplyUpdateError> {
+pub async fn apply_full_update(
+    extract_dir: String,
+    target_dir: String,
+) -> Result<(), ApplyUpdateError> {
+    tokio::task::spawn_blocking(move || apply_full_update_blocking(extract_dir, target_dir))
+        .await
+        .map_err(|e| ApplyUpdateError {
+            message: format!("全量更新任务执行失败: {}", e),
+            rolled_back: false,
+        })?
+}
+
+fn apply_full_update_blocking(
+    extract_dir: String,
+    target_dir: String,
+) -> Result<(), ApplyUpdateError> {
     ensure_update_path(std::path::Path::new(&target_dir)).map_err(|message| ApplyUpdateError {
         message,
         rolled_back: false,
@@ -793,7 +836,13 @@ fn copy_dir_recursive(src: &std::path::Path, dst: &std::path::Path) -> Result<()
 /// 1. 删除 target_dir/changes.json（增量包标识，更新后无需保留）
 /// 2. 删除 cache_dir 下所有 *.downloading 临时文件
 #[tauri::command]
-pub fn cleanup_update_artifacts(target_dir: String, cache_dir: String) -> Result<(), String> {
+pub async fn cleanup_update_artifacts(target_dir: String, cache_dir: String) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || cleanup_update_artifacts_blocking(target_dir, cache_dir))
+        .await
+        .map_err(|e| format!("清理任务执行失败: {}", e))?
+}
+
+fn cleanup_update_artifacts_blocking(target_dir: String, cache_dir: String) -> Result<(), String> {
     ensure_update_path(std::path::Path::new(&target_dir))?;
     ensure_update_path(std::path::Path::new(&cache_dir))?;
     // 删除 target_dir/changes.json
@@ -829,7 +878,13 @@ pub fn cleanup_update_artifacts(target_dir: String, cache_dir: String) -> Result
 
 /// 清理临时解压目录
 #[tauri::command]
-pub fn cleanup_extract_dir(extract_dir: String) -> Result<(), String> {
+pub async fn cleanup_extract_dir(extract_dir: String) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || cleanup_extract_dir_blocking(extract_dir))
+        .await
+        .map_err(|e| format!("清理任务执行失败: {}", e))?
+}
+
+fn cleanup_extract_dir_blocking(extract_dir: String) -> Result<(), String> {
     ensure_update_path(std::path::Path::new(&extract_dir))?;
     info!("cleanup_extract_dir: {}", extract_dir);
 
@@ -845,7 +900,19 @@ pub fn cleanup_extract_dir(extract_dir: String) -> Result<(), String> {
 /// 兜底更新：当正常更新失败时，将新文件解压到 v版本号 文件夹
 /// 并复制 config 文件夹，让用户可以临时使用新版本
 #[tauri::command]
-pub fn fallback_update(
+pub async fn fallback_update(
+    extract_dir: String,
+    target_dir: String,
+    new_version: String,
+) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        fallback_update_blocking(extract_dir, target_dir, new_version)
+    })
+    .await
+    .map_err(|e| format!("兜底更新任务执行失败: {}", e))?
+}
+
+fn fallback_update_blocking(
     extract_dir: String,
     target_dir: String,
     new_version: String,
@@ -959,7 +1026,7 @@ mod gzip_tests {
         fn extract(&self, bytes: &[u8]) -> Result<(), ExtractError> {
             let package = self.0.join("package.tgz");
             std::fs::write(&package, bytes).unwrap();
-            extract_zip(
+            extract_zip_blocking(
                 package.to_string_lossy().into_owned(),
                 self.0.join("extracted").to_string_lossy().into_owned(),
             )
@@ -1083,24 +1150,25 @@ mod bundle_update_tests {
         for result in [
             validate_update_target(target_string.clone()),
             validate_update_target(resources.join("new/version").to_string_lossy().into_owned()),
-            apply_incremental_update(
+            apply_incremental_update_blocking(
                 missing_archive.clone(),
                 target_string.clone(),
                 vec!["interface.json".into()],
             ),
-            fallback_update(missing_archive.clone(), target_string.clone(), "2".into()).map(|_| ()),
-            cleanup_extract_dir(target_string.clone()),
-            cleanup_update_artifacts(target_string.clone(), target_string.clone()),
+            fallback_update_blocking(missing_archive.clone(), target_string.clone(), "2".into())
+                .map(|_| ()),
+            cleanup_extract_dir_blocking(target_string.clone()),
+            cleanup_update_artifacts_blocking(target_string.clone(), target_string.clone()),
             move_to_old_folder(&target.join("interface.json")),
             move_to_old_folder_dest(&target.join("interface.json")).map(|_| ()),
         ] {
             assert_eq!(result.unwrap_err(), "SIGNED_APP_UPDATE_UNSUPPORTED");
         }
         let extract_error =
-            extract_zip(missing_archive.clone(), target_string.clone()).unwrap_err();
+            extract_zip_blocking(missing_archive.clone(), target_string.clone()).unwrap_err();
         assert_eq!(extract_error.message, "SIGNED_APP_UPDATE_UNSUPPORTED");
         assert!(!extract_error.corrupt);
-        let apply_error = apply_full_update(missing_archive, target_string).unwrap_err();
+        let apply_error = apply_full_update_blocking(missing_archive, target_string).unwrap_err();
         assert_eq!(apply_error.message, "SIGNED_APP_UPDATE_UNSUPPORTED");
         assert!(!apply_error.rolled_back);
         assert_eq!(
@@ -1123,7 +1191,7 @@ mod bundle_update_tests {
         std::fs::create_dir_all(&target).unwrap();
         std::fs::write(source.join("resource.json"), b"new resource").unwrap();
         validate_update_target(target.to_string_lossy().into_owned()).unwrap();
-        apply_full_update(
+        apply_full_update_blocking(
             source.to_string_lossy().into_owned(),
             target.to_string_lossy().into_owned(),
         )
